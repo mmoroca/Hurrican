@@ -21,18 +21,21 @@ Logdatei::Logdatei(const std::string &filename)
 
     if (!file) {
         std::cerr << "Unable to open logfile (" << filename << ")!" << std::endl;
+#if !defined(__APPLE__)
         exit(EXIT_FAILURE);
+#endif
     }
 }
 
 Logdatei::~Logdatei() {
     // make sure no output gets lost
     flush();
-    file.close();
-
-    // Kein Fehler im Game? Dann Logfile löschen
-    if (delLogFile)
-        fs::remove(fs::path(filename_));
+    if (file.is_open()) {
+        file.close();
+        // Kein Fehler im Game? Dann Logfile löschen
+        if (delLogFile)
+            fs::remove(fs::path(filename_));
+    }
 }
 
 /**
@@ -41,11 +44,11 @@ Logdatei::~Logdatei() {
 void Logdatei::flush() {
     // print to both outputs
     std::cout << this->str();
-    this->file << this->str();
-
-    // flush both streams to ensure they are up-to-date
     std::cout << std::flush;
-    this->file << std::flush;
+    if (this->file.is_open()) {
+        this->file << this->str();
+        this->file << std::flush;
+    }
 
     // empty internal buffer
     this->str("");

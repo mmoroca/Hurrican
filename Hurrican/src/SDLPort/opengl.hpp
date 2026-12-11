@@ -1,7 +1,14 @@
 #ifndef _OPENGL_H_
 #define _OPENGL_H_
 
+#if defined(__APPLE__) && defined(USE_GL3)
+#ifndef GL_SILENCE_DEPRECATION
+#define GL_SILENCE_DEPRECATION
+#endif
+#include <OpenGL/gl3.h>
+#else
 #include <epoxy/gl.h>
+#endif
 
 // Do some sanity checks
 #if !defined(USE_GL1) && !defined(USE_GL2) && !defined(USE_GL3)

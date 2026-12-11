@@ -33,16 +33,10 @@ The following build options are available:
 Predefined platforms
 * -DPLATFORM=<RPI|GCW|RDU|RDU2|PANDORA> : Compile for the specified platform, setting the correct options
 
-NOTE: On macOS you need to install some SDL2 libraries through brew, then cmake with GL3, then build, then pack and build the .APP and .DMG redistributable disk image (see [notes.md](https://github.com/mmoroca/Hurrican/blob/master/Hurrican/notes.md)):
+NOTE: On macOS you can build a self-contained Universal (`arm64` + `x86_64`, macOS 11.0+) `.app` and `.dmg` with zero external runtime dependencies (requires only Xcode Command Line Tools and `cmake`; see [notes.md](https://github.com/mmoroca/Hurrican/blob/master/Hurrican/notes.md)):
 
-    brew install sdl2 sdl2_image sdl2_mixer cmake libepoxy
     git clone --recurse-submodules https://github.com/mmoroca/Hurrican.git
     cd Hurrican/Hurrican
-    mkdir build && cd build
-    cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/homebrew -DRENDERER=GL3 ..
-    cmake --build . --parallel
-    cd ..
-    ./build/hurrican
     ./packapp.sh
 
 OpenGL Options

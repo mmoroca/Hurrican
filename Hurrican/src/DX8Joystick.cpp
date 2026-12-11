@@ -154,13 +154,13 @@ bool DirectJoystickClass::Init(int joy) {
         bind = SDL_GameControllerGetBindForButton(controller, SDL_CONTROLLER_BUTTON_B);
         if (bind.bindType == SDL_CONTROLLER_BINDTYPE_BUTTON) {
             backButton = bind.value.button;
-            Protokoll << "Back function mapped to button BACK (" << backButton << ")" << std::endl;
+            Protokoll << "Back function mapped to button B (" << backButton << ")" << std::endl;
         } else {
-            // fallback to B button
+            // fallback to BACK button
             bind = SDL_GameControllerGetBindForButton(controller, SDL_CONTROLLER_BUTTON_BACK);
             if (bind.bindType == SDL_CONTROLLER_BINDTYPE_BUTTON) {
                 backButton = bind.value.button;
-                Protokoll << "Back function mapped to button B (" << backButton << ")" << std::endl;
+                Protokoll << "Back function mapped to button BACK (" << backButton << ")" << std::endl;
             }
         }
         // try mapping LEFT SHOULDER button for delete function
@@ -172,8 +172,8 @@ bool DirectJoystickClass::Init(int joy) {
             // fallback to Y button
             bind = SDL_GameControllerGetBindForButton(controller, SDL_CONTROLLER_BUTTON_Y);
             if (bind.bindType == SDL_CONTROLLER_BINDTYPE_BUTTON) {
-                deleteButton = bind.value.button; // mmoroca: bugfix, set deleteButton instead of backButton 
-                Protokoll << "Delete function mapped to button Y (" << backButton << ")" << std::endl;
+                deleteButton = bind.value.button; // mmoroca: bugfix, set deleteButton instead of backButton
+                Protokoll << "Delete function mapped to button Y (" << deleteButton << ")" << std::endl;
             }
         }
 

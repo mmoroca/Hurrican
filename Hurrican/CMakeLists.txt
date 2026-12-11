@@ -432,9 +432,13 @@ elseif(PLATFORM STREQUAL "PANDORA")
     add_definitions(-DUSE_FAST_TRIG)
 endif()
 
-# Default to OpenGL 2
+# Default to OpenGL 3 on macOS (core profile), OpenGL 2 elsewhere
 if (NOT RENDERER)
-    set(RENDERER "GL2")
+    if (APPLE)
+        set(RENDERER "GL3")
+    else()
+        set(RENDERER "GL2")
+    endif()
 endif()
 
 if (RENDERER STREQUAL "GL1")
@@ -532,36 +536,46 @@ IF(OPENMPT)
     target_link_libraries(${PROJECT_NAME} openmpt)
 ENDIF(OPENMPT)
 
-set(SDL2_BUILDING_LIBRARY TRUE)
-find_package(SDL2)
-if (SDL2_FOUND)
-    find_package(SDL2_image REQUIRED)
-    find_package(SDL2_mixer REQUIRED)
+OPTION(MACOS_STATIC_DEPS "Use static SDL2/SDL2_image/SDL2_mixer CMake config packages on macOS" OFF)
+
+if (APPLE AND MACOS_STATIC_DEPS)
+    find_package(SDL2 REQUIRED CONFIG)
+    find_package(SDL2_image REQUIRED CONFIG)
+    find_package(SDL2_mixer REQUIRED CONFIG)
+    target_link_libraries(${PROJECT_NAME}
+        SDL2::SDL2-static
+        SDL2_mixer::SDL2_mixer-static
+        SDL2_image::SDL2_image-static
+    )
 else()
-    set(SDL_BUILDING_LIBRARY TRUE)
-    find_package(SDL REQUIRED)
-    INCLUDE(FindSDL_mixer REQUIRED)
-    INCLUDE(FindSDL_image REQUIRED)
+    set(SDL2_BUILDING_LIBRARY TRUE)
+    find_package(SDL2)
+    if (SDL2_FOUND)
+        find_package(SDL2_image REQUIRED)
+        find_package(SDL2_mixer REQUIRED)
+        include_directories(${SDL2_INCLUDE_DIR}
+                            ${SDL2_IMAGE_INCLUDE_DIR}
+                            ${SDL2_MIXER_INCLUDE_DIR})
+        target_link_libraries(${PROJECT_NAME} ${SDL2_LIBRARY} ${SDL2_MIXER_LIBRARIES} ${SDL2_IMAGE_LIBRARIES})
+    else()
+        set(SDL_BUILDING_LIBRARY TRUE)
+        find_package(SDL REQUIRED)
+        INCLUDE(FindSDL_mixer REQUIRED)
+        INCLUDE(FindSDL_image REQUIRED)
+        include_directories(${SDL_INCLUDE_DIR}
+                            ${SDL_IMAGE_INCLUDE_DIR}
+                            ${SDL_MIXER_INCLUDE_DIR})
+        target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARY} ${SDL_MIXER_LIBRARIES} ${SDL_IMAGE_LIBRARIES})
+    endif()
 endif()
 
-find_package(LibEpoxy 1.2 REQUIRED)
-
-include_directories(${LibEpoxy_INCLUDE_DIRS})
-
-target_link_libraries(${PROJECT_NAME} ${LibEpoxy_LIBRARIES})
-
-if (SDL2_FOUND)
-    include_directories(${SDL2_INCLUDE_DIR}
-                        ${SDL2_IMAGE_INCLUDE_DIR}
-                        ${SDL2_MIXER_INCLUDE_DIR})
-
-    target_link_libraries(${PROJECT_NAME} ${SDL2_LIBRARY} ${SDL2_MIXER_LIBRARIES} ${SDL2_IMAGE_LIBRARIES})
+if (APPLE AND RENDERER STREQUAL "GL3")
+    find_library(OPENGL_FRAMEWORK OpenGL REQUIRED)
+    target_link_libraries(${PROJECT_NAME} ${OPENGL_FRAMEWORK})
 else()
-    include_directories(${SDL_INCLUDE_DIR}
-                        ${SDL_IMAGE_INCLUDE_DIR}
-                        ${SDL_MIXER_INCLUDE_DIR})
-
-    target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARY} ${SDL_MIXER_LIBRARIES} ${SDL_IMAGE_LIBRARIES})
+    find_package(LibEpoxy 1.2 REQUIRED)
+    include_directories(${LibEpoxy_INCLUDE_DIRS})
+    target_link_libraries(${PROJECT_NAME} ${LibEpoxy_LIBRARIES})
 endif()
 
 if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9.1)

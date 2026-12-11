@@ -85,6 +85,10 @@ class DirectGraphicsClass {
     GLuint ProgramCurrent;
     GLuint NameTime;
     CShader Shaders[PROGRAM_TOTAL];
+#if defined(USE_GL3)
+    GLuint Vao;
+#endif
+    GLuint Vbo;
 #endif
     glm::mat4x4 matProjWindow;
     glm::mat4x4 matProjRender;

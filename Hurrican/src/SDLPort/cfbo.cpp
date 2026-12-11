@@ -55,7 +55,11 @@ bool CFbo::Open(uint16_t w, uint16_t h) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+#if defined(__APPLE__) && defined(USE_GL3)
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+#else
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, nullptr);
+#endif
     /* Create the framebuffer reference */
     glGenFramebuffers(1, &framebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -75,11 +79,13 @@ bool CFbo::Open(uint16_t w, uint16_t h) {
                          "attachment complete.\n"
                       << std::endl;
             break;
+#ifdef GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS
         case GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS:
             Protokoll
                 << "GL_FRAMEBUFFER_INCOMPLETE_DIMENSIONS: Not all attached images have the same width and height.\n"
                 << std::endl;
             break;
+#endif
         case GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT:
             Protokoll << "GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT: No images are attached to the framebuffer.\n"
                       << std::endl;
@@ -100,13 +106,13 @@ bool CFbo::Open(uint16_t w, uint16_t h) {
 
 void CFbo::BindTexture(bool active) {
     if (active) {
-	glActiveTexture(GL_TEXTURE0);
+        glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
 #if defined(USE_GL1)
         glEnable(GL_TEXTURE_2D);
 #endif
     } else {
-	glActiveTexture(GL_TEXTURE0);
+        glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, 0);
 #if defined(USE_GL1)
         glDisable(GL_TEXTURE_2D);

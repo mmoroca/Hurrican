@@ -74,6 +74,20 @@ DirectInputClass DirectInput;        // Input-Objekt
 TimerClass Timer;                    // Timer Klasse für die Framerate
 #if defined(__AROS__)
 Logdatei Protokoll("T:Game_Log.txt");  // Protokoll Datei
+#elif defined(__APPLE__)
+static std::string GetMacLogPath() {
+    const char *home = getenv("HOME");
+    if (home != nullptr && home[0] != '\0') {
+        std::error_code ec;
+        fs::path logDir = fs::path(home) / "Library" / "Logs" / "Hurrican";
+        fs::create_directories(logDir, ec);
+        if (!ec) {
+            return (logDir / "Game_Log.txt").string();
+        }
+    }
+    return "/tmp/Hurrican_Game_Log.txt";
+}
+Logdatei Protokoll(GetMacLogPath());  // Protokoll Datei
 #else
 Logdatei Protokoll("Game_Log.txt");  // Protokoll Datei
 #endif

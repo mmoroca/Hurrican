@@ -56,6 +56,10 @@ DirectGraphicsClass::DirectGraphicsClass() {
 
 #if defined(USE_GL2) || defined(USE_GL3)
     ProgramCurrent = PROGRAM_NONE;
+#if defined(USE_GL3)
+    Vao = 0;
+#endif
+    Vbo = 0;
 #endif
 }
 
@@ -86,6 +90,9 @@ bool DirectGraphicsClass::Init(std::uint32_t dwBreite, std::uint32_t dwHoehe, st
     int const ScreenDepth = CommandLineParams.ScreenDepth;
 #if SDL_VERSION_ATLEAST(2, 0, 0)
     uint32_t flags = SDL_WINDOW_OPENGL;
+#if defined(__APPLE__)
+    flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 #else /* SDL 1.2 */
 #if defined(USE_EGL_SDL) || defined(USE_EGL_RAW) || defined(USE_EGL_RPI)
     uint32_t flags = SDL_SWSURFACE;
@@ -149,6 +156,11 @@ bool DirectGraphicsClass::Init(std::uint32_t dwBreite, std::uint32_t dwHoehe, st
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+#elif defined(__APPLE__) && defined(USE_GL3)
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
 #else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 #endif /* defined(USE_GLES1) */
@@ -176,15 +188,17 @@ bool DirectGraphicsClass::Init(std::uint32_t dwBreite, std::uint32_t dwHoehe, st
 
     // Create an OpenGL context associated with the window.
     GLcontext = SDL_GL_CreateContext(Window);
-{
-    GLuint vao;
-    glGenVertexArrays(1, &vao);
-    glBindVertexArray(vao);
-}
     if (GLcontext == nullptr) {
         Protokoll << "Failed to create GL context: " << SDL_GetError() << std::endl;
         return false;
     }
+#if defined(USE_GL3)
+    glGenVertexArrays(1, &Vao);
+    glBindVertexArray(Vao);
+#endif
+#if defined(USE_GL2) || defined(USE_GL3)
+    glGenBuffers(1, &Vbo);
+#endif
 #else /* SDL 1.2 */
     // SDL_WM_SetCaption("Hurrican", "Hurrican");
 
@@ -327,6 +341,16 @@ bool DirectGraphicsClass::Exit() {
 #if (defined(USE_GL2) || defined(USE_GL3)) && defined(USE_FBO)
     RenderBuffer.Close();
 #endif /* USE_FBO */
+    if (Vbo != 0) {
+        glDeleteBuffers(1, &Vbo);
+        Vbo = 0;
+    }
+#if defined(USE_GL3)
+    if (Vao != 0) {
+        glDeleteVertexArrays(1, &Vao);
+        Vao = 0;
+    }
+#endif
 #endif /* USE_GL2 || USE_GL3 */
 #if SDL_VERSION_ATLEAST(2, 0, 0)
     SDL_GL_DeleteContext(GLcontext);
@@ -366,7 +390,9 @@ bool DirectGraphicsClass::SetDeviceInfo() {
     Protokoll << "GL_SHADING_LANGUAGE_VERSION: " << glGetString(GL_SHADING_LANGUAGE_VERSION) << std::endl;
 #endif
     glextensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
-if (!glextensions) glextensions = "";
+    if (glextensions == nullptr) {
+        glextensions = "";
+    }
     Protokoll << "GL_EXTENSIONS: " << glextensions << std::endl;
 
 #if defined(USE_ETC1)
@@ -618,11 +644,8 @@ void DirectGraphicsClass::RendertoBuffer(GLenum PrimitiveType,
     glColorPointer(4, GL_UNSIGNED_BYTE, STRIDE, reinterpret_cast<uint8_t *>(pVertexStreamZeroData) + CLR_OFFSET);
 #elif defined(USE_GL2) || defined(USE_GL3)
         // Enable attributes and uniforms for transfer
-	
-	static GLuint vbo = 0;
-	if (!vbo) glGenBuffers(1, &vbo);
-	glBindBuffer(GL_ARRAY_BUFFER, vbo);
-	glBufferData(GL_ARRAY_BUFFER, PrimitiveCount * STRIDE, pVertexStreamZeroData, GL_STREAM_DRAW);   
+        glBindBuffer(GL_ARRAY_BUFFER, Vbo);
+        glBufferData(GL_ARRAY_BUFFER, PrimitiveCount * STRIDE, pVertexStreamZeroData, GL_STREAM_DRAW);
 
         if (is_texture) {
 #if defined(USE_ETC1)
@@ -632,16 +655,16 @@ void DirectGraphicsClass::RendertoBuffer(GLenum PrimitiveType,
             }
 #endif
             glEnableVertexAttribArray(Shaders[ProgramCurrent].NameTex);
-	    
-	    glVertexAttribPointer(Shaders[ProgramCurrent].NameTex, 2, GL_FLOAT, GL_FALSE, STRIDE, (void*)TEX_OFFSET);
-
+            glVertexAttribPointer(Shaders[ProgramCurrent].NameTex, 2, GL_FLOAT, GL_FALSE, STRIDE,
+                                  reinterpret_cast<void *>(TEX_OFFSET));
         }
 
         glEnableVertexAttribArray(Shaders[ProgramCurrent].NamePos);
-	glVertexAttribPointer(Shaders[ProgramCurrent].NamePos, 2, GL_FLOAT, GL_FALSE, STRIDE, (void*)0);
+        glVertexAttribPointer(Shaders[ProgramCurrent].NamePos, 2, GL_FLOAT, GL_FALSE, STRIDE, nullptr);
 
         glEnableVertexAttribArray(Shaders[ProgramCurrent].NameClr);
-	glVertexAttribPointer(Shaders[ProgramCurrent].NameClr, 4, GL_UNSIGNED_BYTE, GL_TRUE, STRIDE, (void*)CLR_OFFSET);
+        glVertexAttribPointer(Shaders[ProgramCurrent].NameClr, 4, GL_UNSIGNED_BYTE, GL_TRUE, STRIDE,
+                              reinterpret_cast<void *>(CLR_OFFSET));
 
 
         glm::mat4x4 matMVP = matProj * g_matModelView;
@@ -844,7 +867,11 @@ void DirectGraphicsClass::SetupFramebuffers() {
 #if SDL_VERSION_ATLEAST(2, 0, 0)
     {
         int tmp_w, tmp_h;
+#if defined(__APPLE__)
+        SDL_GL_GetDrawableSize(Window, &tmp_w, &tmp_h);
+#else
         SDL_GetWindowSize(Window, &tmp_w, &tmp_h);
+#endif
         WindowView.w = tmp_w;
         WindowView.h = tmp_h;
     }

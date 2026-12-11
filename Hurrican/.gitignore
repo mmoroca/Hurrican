@@ -1,4 +1,7 @@
 .DS_Store
 build/
+build-universal/
+build-macos-deps/
 *.app/
 *.dmg
+Game_Log.txt
